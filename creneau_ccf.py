@@ -62,7 +62,18 @@ with st.form("reservation_form"):
 
     classe = st.text_input("Classe")
     epreuve = st.text_input("Épreuve")
-    salle = st.text_input("Salle")
+    salles = (
+        [f"Salle {i:03d}" for i in range(2, 21)]
+        + [f"Salle {i}" for i in range(101, 123) if i != 119]
+        + [f"Salle {i}" for i in range(201, 205)]
+    )
+
+    salle = st.selectbox(
+        "Salle",
+        salles,
+        index=None,
+        placeholder="Choisissez une salle"
+    )
 
     st.subheader("Date et horaires")
 
