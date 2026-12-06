@@ -22,7 +22,7 @@ def charger_enseignants():
     reponse = requests.get(url, headers=headers, timeout=20)
     reponse.raise_for_status()
 
-    enseignants = []
+    enseignants = {}
 
     for ligne in reponse.json()["records"]:
         valeurs = ligne["fields"]
@@ -30,35 +30,10 @@ def charger_enseignants():
         prenom = valeurs.get("Prénoms", "")
 
         if nom or prenom:
-            enseignants.append(f"{prenom} {nom}".strip())
+            nom_complet = f"{prenom} {nom}".strip()
+            enseignants[nom_complet] = ligne["id"]
 
-    return sorted(set(enseignants))
-
-
-st.title("📅 Réservations des CCF")
-st.write("Réservez un créneau pour vos épreuves.")
-
-try:
-    enseignants = charger_enseignants()
-    erreur_chargement = None
-except Exception as erreur:
-    enseignants = []
-    erreur_chargement = str(erreur)
-
-if erreur_chargement:
-    st.error(f"Impossible de charger les enseignants : {erreur_chargement}")
-
-with st.form("reservation_form"):
-
-    st.subheader("Informations sur l'épreuve")
-
-    enseignant = st.selectbox(
-        "Enseignant",
-        enseignants,
-        index=None,
-        placeholder="Choisissez votre nom",
-        disabled=not enseignants
-    )
+    return dict(sorted(enseignants.items()))
 
     classe = st.text_input("Classe")
     epreuve = st.text_input("Épreuve")
