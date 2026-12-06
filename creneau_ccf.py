@@ -208,6 +208,11 @@ with col_titre:
     st.caption("Lycée Lino Ventura · Gestion des épreuves CCF")
 
 st.divider()
+tab_reservation, tab_jour, tab_semaine = st.tabs([
+    "📝 Réserver",
+    "📅 Planning quotidien",
+    "🗓️ Planning hebdomadaire"
+])
 try:
     enseignants = charger_enseignants()
     erreur_chargement = None
