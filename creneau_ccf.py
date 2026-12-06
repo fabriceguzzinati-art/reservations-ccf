@@ -157,10 +157,17 @@ def enregistrer_reservation(
     return reponse.json()
 
 
-# Interface
-st.title("📅 Réservations des CCF")
-st.write("Réservez un créneau pour vos épreuves.")
+# En-tête de l'application
+col_logo, col_titre = st.columns([1, 3])
 
+with col_logo:
+    st.image("logo_lino.jpg", width=140)
+
+with col_titre:
+    st.title("Réservations des CCF")
+    st.caption("Lycée Lino Ventura · Gestion des épreuves CCF")
+
+st.divider()
 try:
     enseignants = charger_enseignants()
     erreur_chargement = None
