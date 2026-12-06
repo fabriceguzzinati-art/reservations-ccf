@@ -44,6 +44,17 @@ def charger_enseignants():
 
     return dict(sorted(enseignants.items()))
 
+@st.cache_data(ttl=30)
+def charger_reservations():
+    reponse = requests.get(
+        grist_url("Reservations"),
+        headers=grist_headers(),
+        timeout=20
+    )
+    reponse.raise_for_status()
+
+    return reponse.json()["records"]
+
 
 st.title("📅 Réservations des CCF")
 st.write("Réservez un créneau pour vos épreuves.")
