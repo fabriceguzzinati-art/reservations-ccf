@@ -16,7 +16,42 @@ with st.form("reservation_form"):
 
     st.subheader("Informations sur l'épreuve")
 
-    enseignant = st.text_input("Nom de l'enseignant")
+    @st.cache_data(ttl=300)
+def charger_enseignants():
+    serveur = st.secrets["GRIST_SERVER"].rstrip("/")
+    document = st.secrets["GRIST_DOC_ID"]
+    cle = st.secrets["GRIST_API_KEY"]
+
+    url = f"{serveur}/api/docs/{document}/tables/Enseignants/records"
+    headers = {"Authorization": f"Bearer {cle}"}
+
+    reponse = requests.get(url, headers=headers, timeout=20)
+    reponse.raise_for_status()
+
+    enregistrements = reponse.json()["records"]
+
+    enseignants = []
+    for ligne in enregistrements:
+        valeurs = ligne["fields"]
+        nom = valeurs.get("Noms", "")
+        prenom = valeurs.get("Prénoms", "")
+
+        if nom or prenom:
+            enseignants.append(f"{prenom} {nom}".strip())
+
+    return sorted(set(enseignants))
+
+try:
+    enseignants = charger_enseignants()
+    enseignant = st.selectbox(
+        "Enseignant",
+        enseignants,
+        index=None,
+        placeholder="Choisissez votre nom"
+    )
+except Exception as erreur:
+    st.error(f"Impossible de charger les enseignants : {erreur}")
+    enseignant = None
     classe = st.text_input("Classe")
     epreuve = st.text_input("Épreuve")
     salle = st.text_input("Salle")
