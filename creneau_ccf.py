@@ -147,5 +147,23 @@ if st.button("Tester la connexion à Grist"):
         st.success("Connexion à Grist réussie !")
         st.write("Tables détectées :", ", ".join(noms))
 
+if st.button("Afficher les réservations existantes"):
+    try:
+        reservations = charger_reservations()
+
+        st.write(f"Nombre de réservations : {len(reservations)}")
+
+        for reservation in reservations:
+            champs = reservation["fields"]
+
+            st.write({
+                "Salle": champs.get("Salle"),
+                "Debut": champs.get("Debut"),
+                "Fin": champs.get("Fin")
+            })
+
+    except Exception:
+        st.error("Impossible de lire les réservations dans Grist.")
+
     except Exception:
         st.error("Erreur lors de la connexion à Grist.")
