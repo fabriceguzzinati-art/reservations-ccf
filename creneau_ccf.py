@@ -1,7 +1,7 @@
 
 import streamlit as st
 import requests
-from datetime import time, datetime
+from datetime import time, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 st.set_page_config(
@@ -414,4 +414,123 @@ try:
 except Exception:
     st.error(
         "Impossible de charger le planning depuis Grist."
+    )
+
+# ==========================================
+# PLANNING HEBDOMADAIRE
+# ==========================================
+
+st.divider()
+
+st.title("📅 Planning hebdomadaire")
+
+date_semaine = st.date_input(
+    "Choisir une date dans la semaine :",
+    value=datetime.now(PARIS).date(),
+    key="date_semaine"
+)
+
+# Calcul du lundi et du vendredi
+lundi = date_semaine - timedelta(days=date_semaine.weekday())
+jours = [lundi + timedelta(days=i) for i in range(5)]
+
+try:
+    charger_reservations.clear()
+    reservations = charger_reservations()
+
+    planning_semaine = []
+
+    for reservation in reservations:
+        champs = reservation["fields"]
+
+        debut_resa = convertir_date_grist(
+            champs.get("Debut")
+        )
+        fin_resa = convertir_date_grist(
+            champs.get("Fin")
+        )
+
+        if not debut_resa or not fin_resa:
+            continue
+
+        if lundi <= debut_resa.date() <= jours[4]:
+
+            planning_semaine.append({
+                "Salle": champs.get("Salle", ""),
+                "Debut": debut_resa,
+                "Fin": fin_resa,
+                "Classe": champs.get("Classe", ""),
+                "Epreuve": champs.get("Epreuve", "")
+            })
+
+    st.caption(
+        f"Semaine du {lundi.strftime('%d/%m/%Y')} "
+        f"au {jours[4].strftime('%d/%m/%Y')}"
+    )
+
+    if not planning_semaine:
+        st.info("Aucune réservation cette semaine.")
+
+    else:
+        salles_semaine = sorted(set(
+            r["Salle"] for r in planning_semaine
+        ))
+
+        # En-tête du tableau
+        colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
+
+        colonnes[0].markdown("**Salle**")
+
+        for i, jour in enumerate(jours):
+            colonnes[i + 1].markdown(
+                f"**{jour.strftime('%a %d/%m')}**"
+            )
+
+        st.divider()
+
+        # Une ligne par salle
+        for salle_semaine in salles_semaine:
+
+            colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
+
+            colonnes[0].markdown(
+                f"**{salle_semaine}**"
+            )
+
+            for i, jour in enumerate(jours):
+
+                reservations_jour = [
+                    r for r in planning_semaine
+                    if r["Salle"] == salle_semaine
+                    and r["Debut"].date() == jour
+                ]
+
+                reservations_jour.sort(
+                    key=lambda r: r["Debut"]
+                )
+
+                with colonnes[i + 1]:
+
+                    if reservations_jour:
+
+                        for r in reservations_jour:
+
+                            with st.container(border=True):
+
+                                st.markdown(
+                                    f"**{r['Debut'].strftime('%H:%M')} "
+                                    f"- {r['Fin'].strftime('%H:%M')}**"
+                                )
+
+                                st.caption(r["Classe"])
+                                st.caption(r["Epreuve"])
+
+                    else:
+                        st.caption("—")
+
+            st.divider()
+
+except Exception:
+    st.error(
+        "Impossible de charger le planning hebdomadaire."
     )
