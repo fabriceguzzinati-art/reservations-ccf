@@ -1,4 +1,3 @@
-
 import streamlit as st
 import requests
 from datetime import time, datetime, timedelta
@@ -234,355 +233,360 @@ salles = (
 )
 
 
-with st.form("reservation_form"):
+with tab_reservation:
+    with st.form("reservation_form"):
 
-    st.subheader("Informations sur l'épreuve")
+        st.subheader("Informations sur l'épreuve")
 
-    enseignant = st.selectbox(
-        "Enseignant",
-        list(enseignants.keys()),
-        index=None,
-        placeholder="Choisissez votre nom",
-        disabled=not enseignants
-    )
-
-    classe = st.text_input("Classe")
-    epreuve = st.text_input("Épreuve")
-
-    salle = st.selectbox(
-        "Salle",
-        salles,
-        index=None,
-        placeholder="Choisissez une salle"
-    )
-
-    st.subheader("Date et horaires")
-
-    date = st.date_input("Date de réservation")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        debut = st.time_input(
-            "Heure de début",
-            value=time(8, 0)
+        enseignant = st.selectbox(
+            "Enseignant",
+            list(enseignants.keys()),
+            index=None,
+            placeholder="Choisissez votre nom",
+            disabled=not enseignants
         )
 
-    with col2:
-        fin = st.time_input(
-            "Heure de fin",
-            value=time(10, 0)
+        classe = st.text_input("Classe")
+        epreuve = st.text_input("Épreuve")
+
+        salle = st.selectbox(
+            "Salle",
+            salles,
+            index=None,
+            placeholder="Choisissez une salle"
         )
 
-    commentaire = st.text_area(
-        "Commentaire (facultatif)"
-    )
+        st.subheader("Date et horaires")
 
-    submitted = st.form_submit_button(
-        "Enregistrer la réservation",
-        type="primary"
-    )
+        date = st.date_input("Date de réservation")
 
-    if submitted:
+        col1, col2 = st.columns(2)
 
-        if (
-            not enseignant
-            or not classe.strip()
-            or not epreuve.strip()
-            or not salle
-        ):
-            st.error(
-                "Merci de remplir tous les champs obligatoires."
+        with col1:
+            debut = st.time_input(
+                "Heure de début",
+                value=time(8, 0)
             )
 
-        elif fin <= debut:
-            st.error(
-                "L'heure de fin doit être après l'heure de début."
+        with col2:
+            fin = st.time_input(
+                "Heure de fin",
+                value=time(10, 0)
             )
 
-        else:
+        commentaire = st.text_area(
+            "Commentaire (facultatif)"
+        )
 
-            debut_datetime = datetime.combine(
-                date, debut
-            ).replace(tzinfo=PARIS)
+        submitted = st.form_submit_button(
+            "Enregistrer la réservation",
+            type="primary"
+        )
 
-            fin_datetime = datetime.combine(
-                date, fin
-            ).replace(tzinfo=PARIS)
+        if submitted:
 
-            try:
-                conflit = verifier_conflit(
-                    salle,
-                    debut_datetime,
-                    fin_datetime,
-                    enseignants
+            if (
+                not enseignant
+                or not classe.strip()
+                or not epreuve.strip()
+                or not salle
+            ):
+                st.error(
+                    "Merci de remplir tous les champs obligatoires."
                 )
 
-                if conflit:
-                    nom, debut_reserve, fin_reserve = conflit
+            elif fin <= debut:
+                st.error(
+                    "L'heure de fin doit être après l'heure de début."
+                )
 
-                    st.error(
-                        f"⚠️ Cette salle est déjà réservée par {nom}."
-                    )
+            else:
 
-                    st.warning(
-                        f"Réservation existante : "
-                        f"{debut_reserve.strftime('%d/%m/%Y à %H:%M')} "
-                        f"jusqu'à {fin_reserve.strftime('%H:%M')}."
-                    )
+                debut_datetime = datetime.combine(
+                    date, debut
+                ).replace(tzinfo=PARIS)
 
-                else:
-                    resultat = enregistrer_reservation(
-                        enseignants[enseignant],
-                        classe.strip(),
-                        epreuve.strip(),
+                fin_datetime = datetime.combine(
+                    date, fin
+                ).replace(tzinfo=PARIS)
+
+                try:
+                    conflit = verifier_conflit(
                         salle,
                         debut_datetime,
                         fin_datetime,
-                        commentaire.strip()
+                        enseignants
                     )
 
-                    charger_reservations.clear()
+                    if conflit:
+                        nom, debut_reserve, fin_reserve = conflit
 
-                    st.success(
-                        "✅ Réservation enregistrée dans Grist !"
-                    )
+                        st.error(
+                            f"⚠️ Cette salle est déjà réservée par {nom}."
+                        )
 
-                    st.write(
-                        "Numéro de réservation :",
-                        resultat["records"][0]["id"]
-                    )
-
-            except Exception:
-                st.error(
-                    "Une erreur est survenue pendant "
-                    "la vérification ou l'enregistrement."
-                )
-
-# ==========================================
-# PLANNING DES RESERVATIONS CCF
-# ==========================================
-
-st.divider()
-
-st.title("📋 Planning des CCF")
-
-date_planning = st.date_input(
-    "Afficher les réservations du :",
-    value=datetime.now(PARIS).date(),
-    key="date_planning"
-)
-
-try:
-    charger_reservations.clear()
-    reservations = charger_reservations()
-
-    noms_par_id = {
-        identifiant: nom
-        for nom, identifiant in enseignants.items()
-    }
-
-    reservations_du_jour = []
-
-    for reservation in reservations:
-        champs = reservation["fields"]
-
-        debut_resa = convertir_date_grist(
-            champs.get("Debut")
-        )
-        fin_resa = convertir_date_grist(
-            champs.get("Fin")
-        )
-
-        if not debut_resa or not fin_resa:
-            continue
-
-        if debut_resa.date() == date_planning:
-
-            reference = champs.get("Enseignant")
-
-            if isinstance(reference, list):
-                reference = reference[-1]
-
-            reservations_du_jour.append({
-                "Salle": champs.get("Salle", ""),
-                "Debut": debut_resa,
-                "Fin": fin_resa,
-                "Enseignant": noms_par_id.get(
-                    reference,
-                    "Non identifié"
-                ),
-                "Classe": champs.get("Classe", ""),
-                "Epreuve": champs.get("Epreuve", "")
-            })
-
-    reservations_du_jour.sort(
-        key=lambda r: (r["Salle"], r["Debut"])
-    )
-
-    if not reservations_du_jour:
-        st.info("Aucune réservation pour cette date.")
-
-    else:
-        st.success(
-            f"{len(reservations_du_jour)} réservation(s) "
-            f"pour le {date_planning.strftime('%d/%m/%Y')}."
-        )
-
-        salles_occupees = sorted(set(
-            r["Salle"] for r in reservations_du_jour
-        ))
-
-        for salle_planning in salles_occupees:
-
-            st.subheader(f"🏫 {salle_planning}")
-
-            reservations_salle = [
-                r for r in reservations_du_jour
-                if r["Salle"] == salle_planning
-            ]
-
-            for r in reservations_salle:
-
-                with st.container(border=True):
-
-                    st.markdown(
-                        f"**{r['Debut'].strftime('%H:%M')} "
-                        f"→ {r['Fin'].strftime('%H:%M')}**"
-                    )
-
-                    st.write(
-                        f"Enseignant : {r['Enseignant']}"
-                    )
-
-                    st.write(
-                        f"Classe : {r['Classe']}"
-                    )
-
-                    st.write(
-                        f"Épreuve : {r['Epreuve']}"
-                    )
-
-except Exception:
-    st.error(
-        "Impossible de charger le planning depuis Grist."
-    )
-
-# ==========================================
-# PLANNING HEBDOMADAIRE
-# ==========================================
-
-st.divider()
-
-st.title("📅 Planning hebdomadaire")
-
-date_semaine = st.date_input(
-    "Choisir une date dans la semaine :",
-    value=datetime.now(PARIS).date(),
-    key="date_semaine"
-)
-
-# Calcul du lundi et du vendredi
-lundi = date_semaine - timedelta(days=date_semaine.weekday())
-jours = [lundi + timedelta(days=i) for i in range(5)]
-
-try:
-    charger_reservations.clear()
-    reservations = charger_reservations()
-
-    planning_semaine = []
-
-    for reservation in reservations:
-        champs = reservation["fields"]
-
-        debut_resa = convertir_date_grist(
-            champs.get("Debut")
-        )
-        fin_resa = convertir_date_grist(
-            champs.get("Fin")
-        )
-
-        if not debut_resa or not fin_resa:
-            continue
-
-        if lundi <= debut_resa.date() <= jours[4]:
-
-            planning_semaine.append({
-                "Salle": champs.get("Salle", ""),
-                "Debut": debut_resa,
-                "Fin": fin_resa,
-                "Classe": champs.get("Classe", ""),
-                "Epreuve": champs.get("Epreuve", "")
-            })
-
-    st.caption(
-        f"Semaine du {lundi.strftime('%d/%m/%Y')} "
-        f"au {jours[4].strftime('%d/%m/%Y')}"
-    )
-
-    if not planning_semaine:
-        st.info("Aucune réservation cette semaine.")
-
-    else:
-        salles_semaine = sorted(set(
-            r["Salle"] for r in planning_semaine
-        ))
-
-        # En-tête du tableau
-        colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
-
-        colonnes[0].markdown("**Salle**")
-
-        for i, jour in enumerate(jours):
-            colonnes[i + 1].markdown(
-                f"**{jour.strftime('%a %d/%m')}**"
-            )
-
-        st.divider()
-
-        # Une ligne par salle
-        for salle_semaine in salles_semaine:
-
-            colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
-
-            colonnes[0].markdown(
-                f"**{salle_semaine}**"
-            )
-
-            for i, jour in enumerate(jours):
-
-                reservations_jour = [
-                    r for r in planning_semaine
-                    if r["Salle"] == salle_semaine
-                    and r["Debut"].date() == jour
-                ]
-
-                reservations_jour.sort(
-                    key=lambda r: r["Debut"]
-                )
-
-                with colonnes[i + 1]:
-
-                    if reservations_jour:
-
-                        for r in reservations_jour:
-
-                            with st.container(border=True):
-
-                                st.markdown(
-                                    f"**{r['Debut'].strftime('%H:%M')} "
-                                    f"- {r['Fin'].strftime('%H:%M')}**"
-                                )
-
-                                st.caption(r["Classe"])
-                                st.caption(r["Epreuve"])
+                        st.warning(
+                            f"Réservation existante : "
+                            f"{debut_reserve.strftime('%d/%m/%Y à %H:%M')} "
+                            f"jusqu'à {fin_reserve.strftime('%H:%M')}."
+                        )
 
                     else:
-                        st.caption("—")
+                        resultat = enregistrer_reservation(
+                            enseignants[enseignant],
+                            classe.strip(),
+                            epreuve.strip(),
+                            salle,
+                            debut_datetime,
+                            fin_datetime,
+                            commentaire.strip()
+                        )
+
+                        charger_reservations.clear()
+
+                        st.success(
+                            "✅ Réservation enregistrée dans Grist !"
+                        )
+
+                        st.write(
+                            "Numéro de réservation :",
+                            resultat["records"][0]["id"]
+                        )
+
+                except Exception:
+                    st.error(
+                        "Une erreur est survenue pendant "
+                        "la vérification ou l'enregistrement."
+                    )
+
+
+with tab_jour:
+    # ==========================================
+    # PLANNING DES RESERVATIONS CCF
+    # ==========================================
+
+    st.divider()
+
+    st.title("📋 Planning des CCF")
+
+    date_planning = st.date_input(
+        "Afficher les réservations du :",
+        value=datetime.now(PARIS).date(),
+        key="date_planning"
+    )
+
+    try:
+        charger_reservations.clear()
+        reservations = charger_reservations()
+
+        noms_par_id = {
+            identifiant: nom
+            for nom, identifiant in enseignants.items()
+        }
+
+        reservations_du_jour = []
+
+        for reservation in reservations:
+            champs = reservation["fields"]
+
+            debut_resa = convertir_date_grist(
+                champs.get("Debut")
+            )
+            fin_resa = convertir_date_grist(
+                champs.get("Fin")
+            )
+
+            if not debut_resa or not fin_resa:
+                continue
+
+            if debut_resa.date() == date_planning:
+
+                reference = champs.get("Enseignant")
+
+                if isinstance(reference, list):
+                    reference = reference[-1]
+
+                reservations_du_jour.append({
+                    "Salle": champs.get("Salle", ""),
+                    "Debut": debut_resa,
+                    "Fin": fin_resa,
+                    "Enseignant": noms_par_id.get(
+                        reference,
+                        "Non identifié"
+                    ),
+                    "Classe": champs.get("Classe", ""),
+                    "Epreuve": champs.get("Epreuve", "")
+                })
+
+        reservations_du_jour.sort(
+            key=lambda r: (r["Salle"], r["Debut"])
+        )
+
+        if not reservations_du_jour:
+            st.info("Aucune réservation pour cette date.")
+
+        else:
+            st.success(
+                f"{len(reservations_du_jour)} réservation(s) "
+                f"pour le {date_planning.strftime('%d/%m/%Y')}."
+            )
+
+            salles_occupees = sorted(set(
+                r["Salle"] for r in reservations_du_jour
+            ))
+
+            for salle_planning in salles_occupees:
+
+                st.subheader(f"🏫 {salle_planning}")
+
+                reservations_salle = [
+                    r for r in reservations_du_jour
+                    if r["Salle"] == salle_planning
+                ]
+
+                for r in reservations_salle:
+
+                    with st.container(border=True):
+
+                        st.markdown(
+                            f"**{r['Debut'].strftime('%H:%M')} "
+                            f"→ {r['Fin'].strftime('%H:%M')}**"
+                        )
+
+                        st.write(
+                            f"Enseignant : {r['Enseignant']}"
+                        )
+
+                        st.write(
+                            f"Classe : {r['Classe']}"
+                        )
+
+                        st.write(
+                            f"Épreuve : {r['Epreuve']}"
+                        )
+
+    except Exception:
+        st.error(
+            "Impossible de charger le planning depuis Grist."
+        )
+
+
+with tab_semaine:
+    # ==========================================
+    # PLANNING HEBDOMADAIRE
+    # ==========================================
+
+    st.divider()
+
+    st.title("📅 Planning hebdomadaire")
+
+    date_semaine = st.date_input(
+        "Choisir une date dans la semaine :",
+        value=datetime.now(PARIS).date(),
+        key="date_semaine"
+    )
+
+    # Calcul du lundi et du vendredi
+    lundi = date_semaine - timedelta(days=date_semaine.weekday())
+    jours = [lundi + timedelta(days=i) for i in range(5)]
+
+    try:
+        charger_reservations.clear()
+        reservations = charger_reservations()
+
+        planning_semaine = []
+
+        for reservation in reservations:
+            champs = reservation["fields"]
+
+            debut_resa = convertir_date_grist(
+                champs.get("Debut")
+            )
+            fin_resa = convertir_date_grist(
+                champs.get("Fin")
+            )
+
+            if not debut_resa or not fin_resa:
+                continue
+
+            if lundi <= debut_resa.date() <= jours[4]:
+
+                planning_semaine.append({
+                    "Salle": champs.get("Salle", ""),
+                    "Debut": debut_resa,
+                    "Fin": fin_resa,
+                    "Classe": champs.get("Classe", ""),
+                    "Epreuve": champs.get("Epreuve", "")
+                })
+
+        st.caption(
+            f"Semaine du {lundi.strftime('%d/%m/%Y')} "
+            f"au {jours[4].strftime('%d/%m/%Y')}"
+        )
+
+        if not planning_semaine:
+            st.info("Aucune réservation cette semaine.")
+
+        else:
+            salles_semaine = sorted(set(
+                r["Salle"] for r in planning_semaine
+            ))
+
+            # En-tête du tableau
+            colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
+
+            colonnes[0].markdown("**Salle**")
+
+            for i, jour in enumerate(jours):
+                colonnes[i + 1].markdown(
+                    f"**{jour.strftime('%a %d/%m')}**"
+                )
 
             st.divider()
 
-except Exception:
-    st.error(
-        "Impossible de charger le planning hebdomadaire."
-    )
+            # Une ligne par salle
+            for salle_semaine in salles_semaine:
+
+                colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
+
+                colonnes[0].markdown(
+                    f"**{salle_semaine}**"
+                )
+
+                for i, jour in enumerate(jours):
+
+                    reservations_jour = [
+                        r for r in planning_semaine
+                        if r["Salle"] == salle_semaine
+                        and r["Debut"].date() == jour
+                    ]
+
+                    reservations_jour.sort(
+                        key=lambda r: r["Debut"]
+                    )
+
+                    with colonnes[i + 1]:
+
+                        if reservations_jour:
+
+                            for r in reservations_jour:
+
+                                with st.container(border=True):
+
+                                    st.markdown(
+                                        f"**{r['Debut'].strftime('%H:%M')} "
+                                        f"- {r['Fin'].strftime('%H:%M')}**"
+                                    )
+
+                                    st.caption(r["Classe"])
+                                    st.caption(r["Epreuve"])
+
+                        else:
+                            st.caption("—")
+
+                st.divider()
+
+    except Exception:
+        st.error(
+            "Impossible de charger le planning hebdomadaire."
+        )
