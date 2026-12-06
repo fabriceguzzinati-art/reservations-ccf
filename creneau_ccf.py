@@ -54,3 +54,31 @@ with st.form("reservation_form"):
         else:
             st.success("Formulaire correctement rempli !")
             st.info("La connexion à Grist sera ajoutée à l'étape suivante.")
+
+st.divider()
+st.subheader("Connexion à Grist")
+
+if st.button("Tester la connexion à Grist"):
+    try:
+        serveur = st.secrets["GRIST_SERVER"].rstrip("/")
+        document = st.secrets["GRIST_DOC_ID"]
+        cle = st.secrets["GRIST_API_KEY"]
+
+        url = f"{serveur}/api/docs/{document}/tables"
+        headers = {"Authorization": f"Bearer {cle}"}
+
+        reponse = requests.get(
+            url,
+            headers=headers,
+            timeout=20
+        )
+        reponse.raise_for_status()
+
+        tables = reponse.json().get("tables", [])
+        noms = [table["id"] for table in tables]
+
+        st.success("Connexion à Grist réussie !")
+        st.write("Tables détectées :", ", ".join(noms))
+
+    except Exception as erreur:
+        st.error(f"Erreur de connexion : {erreur}")
