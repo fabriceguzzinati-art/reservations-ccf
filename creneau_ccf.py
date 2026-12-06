@@ -306,3 +306,112 @@ with st.form("reservation_form"):
                     "Une erreur est survenue pendant "
                     "la vérification ou l'enregistrement."
                 )
+
+# ==========================================
+# PLANNING DES RESERVATIONS CCF
+# ==========================================
+
+st.divider()
+
+st.title("📋 Planning des CCF")
+
+date_planning = st.date_input(
+    "Afficher les réservations du :",
+    value=datetime.now(PARIS).date(),
+    key="date_planning"
+)
+
+try:
+    charger_reservations.clear()
+    reservations = charger_reservations()
+
+    noms_par_id = {
+        identifiant: nom
+        for nom, identifiant in enseignants.items()
+    }
+
+    reservations_du_jour = []
+
+    for reservation in reservations:
+        champs = reservation["fields"]
+
+        debut_resa = convertir_date_grist(
+            champs.get("Debut")
+        )
+        fin_resa = convertir_date_grist(
+            champs.get("Fin")
+        )
+
+        if not debut_resa or not fin_resa:
+            continue
+
+        if debut_resa.date() == date_planning:
+
+            reference = champs.get("Enseignant")
+
+            if isinstance(reference, list):
+                reference = reference[-1]
+
+            reservations_du_jour.append({
+                "Salle": champs.get("Salle", ""),
+                "Debut": debut_resa,
+                "Fin": fin_resa,
+                "Enseignant": noms_par_id.get(
+                    reference,
+                    "Non identifié"
+                ),
+                "Classe": champs.get("Classe", ""),
+                "Epreuve": champs.get("Epreuve", "")
+            })
+
+    reservations_du_jour.sort(
+        key=lambda r: (r["Salle"], r["Debut"])
+    )
+
+    if not reservations_du_jour:
+        st.info("Aucune réservation pour cette date.")
+
+    else:
+        st.success(
+            f"{len(reservations_du_jour)} réservation(s) "
+            f"pour le {date_planning.strftime('%d/%m/%Y')}."
+        )
+
+        salles_occupees = sorted(set(
+            r["Salle"] for r in reservations_du_jour
+        ))
+
+        for salle_planning in salles_occupees:
+
+            st.subheader(f"🏫 {salle_planning}")
+
+            reservations_salle = [
+                r for r in reservations_du_jour
+                if r["Salle"] == salle_planning
+            ]
+
+            for r in reservations_salle:
+
+                with st.container(border=True):
+
+                    st.markdown(
+                        f"**{r['Debut'].strftime('%H:%M')} "
+                        f"→ {r['Fin'].strftime('%H:%M')}**"
+                    )
+
+                    st.write(
+                        f"Enseignant : {r['Enseignant']}"
+                    )
+
+                    st.write(
+                        f"Classe : {r['Classe']}"
+                    )
+
+                    st.write(
+                        f"Épreuve : {r['Epreuve']}"
+                    )
+
+except Exception:
+    st.error(
+        "Impossible de charger le planning depuis Grist."
+    )
