@@ -9,14 +9,8 @@ st.set_page_config(
     layout="centered"
 )
 
-st.title("📅 Réservations des CCF")
-st.write("Réservez un créneau pour vos épreuves.")
-
-with st.form("reservation_form"):
-
-    st.subheader("Informations sur l'épreuve")
-
-    @st.cache_data(ttl=300)
+# Chargement des enseignants depuis Grist
+@st.cache_data(ttl=300)
 def charger_enseignants():
     serveur = st.secrets["GRIST_SERVER"].rstrip("/")
     document = st.secrets["GRIST_DOC_ID"]
@@ -28,10 +22,9 @@ def charger_enseignants():
     reponse = requests.get(url, headers=headers, timeout=20)
     reponse.raise_for_status()
 
-    enregistrements = reponse.json()["records"]
-
     enseignants = []
-    for ligne in enregistrements:
+
+    for ligne in reponse.json()["records"]:
         valeurs = ligne["fields"]
         nom = valeurs.get("Noms", "")
         prenom = valeurs.get("Prénoms", "")
@@ -41,17 +34,32 @@ def charger_enseignants():
 
     return sorted(set(enseignants))
 
+
+st.title("📅 Réservations des CCF")
+st.write("Réservez un créneau pour vos épreuves.")
+
 try:
     enseignants = charger_enseignants()
+    erreur_chargement = None
+except Exception as erreur:
+    enseignants = []
+    erreur_chargement = str(erreur)
+
+if erreur_chargement:
+    st.error(f"Impossible de charger les enseignants : {erreur_chargement}")
+
+with st.form("reservation_form"):
+
+    st.subheader("Informations sur l'épreuve")
+
     enseignant = st.selectbox(
         "Enseignant",
         enseignants,
         index=None,
-        placeholder="Choisissez votre nom"
+        placeholder="Choisissez votre nom",
+        disabled=not enseignants
     )
-except Exception as erreur:
-    st.error(f"Impossible de charger les enseignants : {erreur}")
-    enseignant = None
+
     classe = st.text_input("Classe")
     epreuve = st.text_input("Épreuve")
     salle = st.text_input("Salle")
@@ -63,24 +71,14 @@ except Exception as erreur:
     col1, col2 = st.columns(2)
 
     with col1:
-        debut = st.time_input(
-            "Heure de début",
-            value=time(8, 0)
-        )
+        debut = st.time_input("Heure de début", value=time(8, 0))
 
     with col2:
-        fin = st.time_input(
-            "Heure de fin",
-            value=time(10, 0)
-        )
+        fin = st.time_input("Heure de fin", value=time(10, 0))
 
-    commentaire = st.text_area(
-        "Commentaire (facultatif)"
-    )
+    commentaire = st.text_area("Commentaire (facultatif)")
 
-    submitted = st.form_submit_button(
-        "Vérifier et réserver"
-    )
+    submitted = st.form_submit_button("Vérifier et réserver")
 
     if submitted:
         if not enseignant or not classe or not epreuve or not salle:
@@ -89,7 +87,7 @@ except Exception as erreur:
             st.error("L'heure de fin doit être après l'heure de début.")
         else:
             st.success("Formulaire correctement rempli !")
-            st.info("La connexion à Grist sera ajoutée à l'étape suivante.")
+            st.info("La connexion à Grist sera utilisée pour la suite.")
 
 st.divider()
 st.subheader("Connexion à Grist")
@@ -103,11 +101,7 @@ if st.button("Tester la connexion à Grist"):
         url = f"{serveur}/api/docs/{document}/tables"
         headers = {"Authorization": f"Bearer {cle}"}
 
-        reponse = requests.get(
-            url,
-            headers=headers,
-            timeout=20
-        )
+        reponse = requests.get(url, headers=headers, timeout=20)
         reponse.raise_for_status()
 
         tables = reponse.json().get("tables", [])
@@ -115,6 +109,10 @@ if st.button("Tester la connexion à Grist"):
 
         st.success("Connexion à Grist réussie !")
         st.write("Tables détectées :", ", ".join(noms))
+
+    except Exception as erreur:
+        st.error(f"Erreur de connexion : {erreur}")
+
 
     except Exception as erreur:
         st.error(f"Erreur de connexion : {erreur}")
