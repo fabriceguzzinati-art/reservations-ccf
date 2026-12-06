@@ -1,7 +1,7 @@
 
 import streamlit as st
 import requests
-from datetime import time
+from datetime import time, datetime
 
 st.set_page_config(
     page_title="Réservations CCF",
@@ -9,17 +9,26 @@ st.set_page_config(
     layout="centered"
 )
 
-# Chargement des enseignants depuis Grist
-@st.cache_data(ttl=300)
-def charger_enseignants():
+# Connexion à Grist
+def grist_headers():
+    return {
+        "Authorization": f"Bearer {st.secrets['GRIST_API_KEY']}"
+    }
+
+def grist_url(table):
     serveur = st.secrets["GRIST_SERVER"].rstrip("/")
     document = st.secrets["GRIST_DOC_ID"]
-    cle = st.secrets["GRIST_API_KEY"]
+    return f"{serveur}/api/docs/{document}/tables/{table}/records"
 
-    url = f"{serveur}/api/docs/{document}/tables/Enseignants/records"
-    headers = {"Authorization": f"Bearer {cle}"}
 
-    reponse = requests.get(url, headers=headers, timeout=20)
+# Chargement des enseignants avec leurs identifiants Grist
+@st.cache_data(ttl=300)
+def charger_enseignants():
+    reponse = requests.get(
+        grist_url("Enseignants"),
+        headers=grist_headers(),
+        timeout=20
+    )
     reponse.raise_for_status()
 
     enseignants = {}
@@ -35,13 +44,40 @@ def charger_enseignants():
 
     return dict(sorted(enseignants.items()))
 
+
+st.title("📅 Réservations des CCF")
+st.write("Réservez un créneau pour vos épreuves.")
+
+try:
+    enseignants = charger_enseignants()
+    erreur_chargement = None
+except Exception:
+    enseignants = {}
+    erreur_chargement = "Impossible de charger les enseignants depuis Grist."
+
+if erreur_chargement:
+    st.error(erreur_chargement)
+
+salles = (
+    [f"Salle {i:03d}" for i in range(2, 21)]
+    + [f"Salle {i}" for i in range(101, 123) if i != 119]
+    + [f"Salle {i}" for i in range(201, 205)]
+)
+
+with st.form("reservation_form"):
+
+    st.subheader("Informations sur l'épreuve")
+
+    enseignant = st.selectbox(
+        "Enseignant",
+        list(enseignants.keys()),
+        index=None,
+        placeholder="Choisissez votre nom",
+        disabled=not enseignants
+    )
+
     classe = st.text_input("Classe")
     epreuve = st.text_input("Épreuve")
-    salles = (
-        [f"Salle {i:03d}" for i in range(2, 21)]
-        + [f"Salle {i}" for i in range(101, 123) if i != 119]
-        + [f"Salle {i}" for i in range(201, 205)]
-    )
 
     salle = st.selectbox(
         "Salle",
@@ -73,7 +109,10 @@ def charger_enseignants():
             st.error("L'heure de fin doit être après l'heure de début.")
         else:
             st.success("Formulaire correctement rempli !")
-            st.info("La connexion à Grist sera utilisée pour la suite.")
+            st.info(
+                f"Enseignant : {enseignant} "
+                f"(identifiant Grist : {enseignants[enseignant]})"
+            )
 
 st.divider()
 st.subheader("Connexion à Grist")
@@ -82,12 +121,13 @@ if st.button("Tester la connexion à Grist"):
     try:
         serveur = st.secrets["GRIST_SERVER"].rstrip("/")
         document = st.secrets["GRIST_DOC_ID"]
-        cle = st.secrets["GRIST_API_KEY"]
 
         url = f"{serveur}/api/docs/{document}/tables"
-        headers = {"Authorization": f"Bearer {cle}"}
-
-        reponse = requests.get(url, headers=headers, timeout=20)
+        reponse = requests.get(
+            url,
+            headers=grist_headers(),
+            timeout=20
+        )
         reponse.raise_for_status()
 
         tables = reponse.json().get("tables", [])
@@ -96,9 +136,5 @@ if st.button("Tester la connexion à Grist"):
         st.success("Connexion à Grist réussie !")
         st.write("Tables détectées :", ", ".join(noms))
 
-    except Exception as erreur:
-        st.error(f"Erreur de connexion : {erreur}")
-
-
-    except Exception as erreur:
-        st.error(f"Erreur de connexion : {erreur}")
+    except Exception:
+        st.error("Erreur lors de la connexion à Grist.")
