@@ -26,7 +26,7 @@ def grist_url(table):
     return f"{serveur}/api/docs/{document}/tables/{table}/records"
 
 
-# Chargement des enseignants avec leurs identifiants Grist
+# Chargement des enseignants
 @st.cache_data(ttl=300)
 def charger_enseignants():
     reponse = requests.get(
@@ -59,11 +59,10 @@ def charger_reservations():
         timeout=20
     )
     reponse.raise_for_status()
-
     return reponse.json()["records"]
 
 
-# Conversion des dates Grist en dates françaises
+# Conversion des dates Grist
 def convertir_date_grist(valeur):
     if not valeur:
         return None
@@ -76,6 +75,9 @@ def convertir_date_grist(valeur):
 
 # Recherche d'un conflit
 def verifier_conflit(salle, debut, fin, enseignants):
+
+    # On vide le cache pour lire les dernières réservations
+    charger_reservations.clear()
     reservations = charger_reservations()
 
     noms_par_id = {
@@ -117,6 +119,44 @@ def verifier_conflit(salle, debut, fin, enseignants):
     return None
 
 
+# Enregistrement dans Grist
+def enregistrer_reservation(
+    enseignant_id,
+    classe,
+    epreuve,
+    salle,
+    debut,
+    fin,
+    commentaire
+):
+
+    donnees = {
+        "records": [
+            {
+                "fields": {
+                    "Enseignant": enseignant_id,
+                    "Classe": classe,
+                    "Epreuve": epreuve,
+                    "Salle": salle,
+                    "Debut": debut.timestamp(),
+                    "Fin": fin.timestamp(),
+                    "Commentaire": commentaire
+                }
+            }
+        ]
+    }
+
+    reponse = requests.post(
+        grist_url("Reservations"),
+        headers=grist_headers(),
+        json=donnees,
+        timeout=20
+    )
+
+    reponse.raise_for_status()
+    return reponse.json()
+
+
 # Interface
 st.title("📅 Réservations des CCF")
 st.write("Réservez un créneau pour vos épreuves.")
@@ -126,7 +166,9 @@ try:
     erreur_chargement = None
 except Exception:
     enseignants = {}
-    erreur_chargement = "Impossible de charger les enseignants depuis Grist."
+    erreur_chargement = (
+        "Impossible de charger les enseignants depuis Grist."
+    )
 
 if erreur_chargement:
     st.error(erreur_chargement)
@@ -180,21 +222,34 @@ with st.form("reservation_form"):
             value=time(10, 0)
         )
 
-    commentaire = st.text_area("Commentaire (facultatif)")
+    commentaire = st.text_area(
+        "Commentaire (facultatif)"
+    )
 
     submitted = st.form_submit_button(
-        "Vérifier la disponibilité"
+        "Enregistrer la réservation",
+        type="primary"
     )
 
     if submitted:
 
-        if not enseignant or not classe or not epreuve or not salle:
-            st.error("Merci de remplir tous les champs obligatoires.")
+        if (
+            not enseignant
+            or not classe.strip()
+            or not epreuve.strip()
+            or not salle
+        ):
+            st.error(
+                "Merci de remplir tous les champs obligatoires."
+            )
 
         elif fin <= debut:
-            st.error("L'heure de fin doit être après l'heure de début.")
+            st.error(
+                "L'heure de fin doit être après l'heure de début."
+            )
 
         else:
+
             debut_datetime = datetime.combine(
                 date, debut
             ).replace(tzinfo=PARIS)
@@ -225,64 +280,29 @@ with st.form("reservation_form"):
                     )
 
                 else:
-                    st.success(
-                        "✅ Ce créneau est disponible !"
+                    resultat = enregistrer_reservation(
+                        enseignants[enseignant],
+                        classe.strip(),
+                        epreuve.strip(),
+                        salle,
+                        debut_datetime,
+                        fin_datetime,
+                        commentaire.strip()
                     )
-                    st.info(
-                        "La réservation n'est pas encore enregistrée."
+
+                    charger_reservations.clear()
+
+                    st.success(
+                        "✅ Réservation enregistrée dans Grist !"
+                    )
+
+                    st.write(
+                        "Numéro de réservation :",
+                        resultat["records"][0]["id"]
                     )
 
             except Exception:
                 st.error(
-                    "Impossible de vérifier les disponibilités dans Grist."
+                    "Une erreur est survenue pendant "
+                    "la vérification ou l'enregistrement."
                 )
-
-
-# Test de connexion
-st.divider()
-st.subheader("Connexion à Grist")
-
-if st.button("Tester la connexion à Grist"):
-    try:
-        serveur = st.secrets["GRIST_SERVER"].rstrip("/")
-        document = st.secrets["GRIST_DOC_ID"]
-
-        url = f"{serveur}/api/docs/{document}/tables"
-
-        reponse = requests.get(
-            url,
-            headers=grist_headers(),
-            timeout=20
-        )
-        reponse.raise_for_status()
-
-        tables = reponse.json().get("tables", [])
-        noms = [table["id"] for table in tables]
-
-        st.success("Connexion à Grist réussie !")
-        st.write("Tables détectées :", ", ".join(noms))
-
-    except Exception:
-        st.error("Erreur lors de la connexion à Grist.")
-
-
-# Affichage temporaire des réservations
-if st.button("Afficher les réservations existantes"):
-    try:
-        reservations = charger_reservations()
-
-        st.write(
-            f"Nombre de réservations : {len(reservations)}"
-        )
-
-        for reservation in reservations:
-            champs = reservation["fields"]
-
-            st.write({
-                "Salle": champs.get("Salle"),
-                "Debut": champs.get("Debut"),
-                "Fin": champs.get("Fin")
-            })
-
-    except Exception:
-        st.error("Impossible de lire les réservations dans Grist.")
