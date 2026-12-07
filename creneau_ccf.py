@@ -587,6 +587,9 @@ with tab_semaine:
                                         f"- {r['Fin'].strftime('%H:%M')}**"
                                     )
 
+                                    st.markdown(
+                                        f"**{r['Enseignant']}**"
+                                    )
                                     st.caption(r["Classe"])
                                     st.caption(r["Epreuve"])
 
