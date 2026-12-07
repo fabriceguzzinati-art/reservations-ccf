@@ -542,7 +542,7 @@ with tab_semaine:
             ))
 
             # En-tête du tableau
-            colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
+            colonnes = st.columns([1, 1.5, 1.5, 1.5, 1.5, 1.5])
 
             colonnes[0].markdown("**Salle**")
 
@@ -556,7 +556,7 @@ with tab_semaine:
             # Une ligne par salle
             for salle_semaine in salles_semaine:
 
-                colonnes = st.columns([1.1, 1, 1, 1, 1, 1])
+                colonnes = st.columns([1, 1.5, 1.5, 1.5, 1.5, 1.5])
 
                 colonnes[0].markdown(
                     f"**{salle_semaine}**"
@@ -583,15 +583,47 @@ with tab_semaine:
                                 with st.container(border=True):
 
                                     st.markdown(
-                                        f"**{r['Debut'].strftime('%H:%M')} "
-                                        f"- {r['Fin'].strftime('%H:%M')}**"
+                                        f"""
+                                        <div style="
+                                            background-color: #F5F7FA;
+                                            border-left: 4px solid #164B70;
+                                            border-radius: 8px;
+                                            padding: 10px;
+                                            min-width: 150px;
+                                        ">
+                                            <div style="
+                                                color: #164B70;
+                                                font-weight: 700;
+                                                font-size: 14px;
+                                                white-space: nowrap;
+                                            ">
+                                                {r['Debut'].strftime('%H:%M')}
+                                                - {r['Fin'].strftime('%H:%M')}
+                                            </div>
+                                            <div style="
+                                                font-weight: 700;
+                                                font-size: 14px;
+                                                margin-top: 8px;
+                                                white-space: nowrap;
+                                            ">
+                                                {r['Enseignant']}
+                                            </div>
+                                            <div style="
+                                                font-size: 12px;
+                                                margin-top: 5px;
+                                            ">
+                                                {r['Classe']}
+                                            </div>
+                                            <div style="
+                                                font-size: 12px;
+                                                color: #64748B;
+                                            ">
+                                                {r['Epreuve']}
+                                            </div>
+                                        </div>
+                                        """,
+                                        unsafe_allow_html=True
                                     )
-
-                                    st.markdown(
-                                        f"**{r['Enseignant']}**"
-                                    )
-                                    st.caption(r["Classe"])
-                                    st.caption(r["Epreuve"])
 
                         else:
                             st.caption("—")
