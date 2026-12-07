@@ -511,10 +511,19 @@ with tab_semaine:
 
             if lundi <= debut_resa.date() <= jours[4]:
 
+                reference = champs.get("Enseignant")
+
+                if isinstance(reference, list):
+                    reference = reference[-1]
+
                 planning_semaine.append({
                     "Salle": champs.get("Salle", ""),
                     "Debut": debut_resa,
                     "Fin": fin_resa,
+                    "Enseignant": noms_par_id.get(
+                        reference,
+                        "Non identifié"
+                    ),
                     "Classe": champs.get("Classe", ""),
                     "Epreuve": champs.get("Epreuve", "")
                 })
